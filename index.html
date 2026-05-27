@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake con IA</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: #1a1a2e;
+            font-family: Arial, sans-serif;
+            color: #eee;
+        }
+        h1 { margin-bottom: 10px; color: #00ff88; }
+        canvas {
+            border: 3px solid #00ff88;
+            background: #0f3460;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+        }
+        #puntuacion { font-size: 24px; margin: 15px 0; font-weight: bold; }
+        #gameOver {
+            display: none;
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px 50px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #ff006e;
+        }
+        button {
+            background: #00ff88;
+            color: #1a1a2e;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        button:hover { background: #00cc6a; }
+        .controles { margin-top: 15px; text-align: center; color: #aaa; }
+    </style>
+</head>
+<body>
+    <h1>SNAKE</h1>
+    <div id="puntuacion">Puntuación: 0</div>
+    <canvas id="juego" width="400" height="400"></canvas>
+    <div class="controles">Usa las flechas o WASD para moverte</div>
+
+    <div id="gameOver">
+        <h2>Game Over</h2>
+        <p id="puntuacionFinal">Puntuación: 0</p>
+        <button onclick="reiniciarJuego()">Jugar de nuevo</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('juego');
+        const ctx = canvas.getContext('2d');
+        const casilla = 20;
+        const filas = canvas.height / casilla;
+        const columnas = canvas.width / casilla;
+
+        let serpiente = [{x: 10, y: 10}];
+        let direccion = {x: 1, y: 0}; // ✅ empieza moviéndose a la derecha
+        let comida = generarComida();
+        let puntuacion = 0;
+        let juegoActivo = true;
+        let velocidad = 100;
+
+        function generarComida() {
+            return {
+                x: Math.floor(Math.random() * columnas),
+                y: Math.floor(Math.random() * filas)
+            };
+        }
+
+        function dibujar() {
+            ctx.fillStyle = '#0f3460';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#16213e';
+            for(let i = 0; i < columnas; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * casilla, 0);
+                ctx.lineTo(i * casilla, canvas.height);
+                ctx.stroke();
+            }
+            for(let i = 0; i < filas; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, i * casilla);
+                ctx.lineTo(canvas.width, i * casilla);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#ff006e';
+            ctx.fillRect(comida.x * casilla, comida.y * casilla, casilla - 2, casilla - 2);
+
+            serpiente.forEach((segmento, index) => {
+                ctx.fillStyle = index === 0? '#00ff88' : '#00cc6a';
+                ctx.fillRect(segmento.x * casilla, segmento.y * casilla, casilla - 2, casilla - 2);
+            });
+        }
+
+        function actualizar() {
+            if (!juegoActivo) return;
+
+            const cabeza = {x: serpiente[0].x + direccion.x, y: serpiente[0].y + direccion.y};
+
+            if (cabeza.x < 0 || cabeza.x >= columnas || cabeza.y < 0 || cabeza.y >= filas) {
+                finDelJuego();
+                return;
+            }
+
+            // ✅ evitar comparar con la cabeza original
+            if (serpiente.slice(1).some(segmento => segmento.x === cabeza.x && segmento.y === cabeza.y)) {
+                finDelJuego();
+                return;
+            }
+
+            serpiente.unshift(cabeza);
+
+            if (cabeza.x === comida.x && cabeza.y === comida.y) {
+                puntuacion += 10;
+                document.getElementById('puntuacion').textContent = `Puntuación: ${puntuacion}`;
+                comida = generarComida();
+                if (puntuacion % 50 === 0 && velocidad > 50) {
+                    velocidad -= 5;
+                }
+            } else {
+                serpiente.pop();
+            }
+        }
+
+        function finDelJuego() {
+            juegoActivo = false;
+            document.getElementById('puntuacionFinal').textContent = `Puntuación: ${puntuacion}`;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        function reiniciarJuego() {
+            serpiente = [{x: 10, y: 10}];
+            direccion = {x: 1, y: 0}; // ✅ reinicia moviéndose
+            comida = generarComida();
+            puntuacion = 0;
+            velocidad = 100;
+            juegoActivo = true;
+            document.getElementById('puntuacion').textContent = 'Puntuación: 0';
+            document.getElementById('gameOver').style.display = 'none';
+        }
+
+        function bucleJuego() {
+            actualizar();
+            dibujar();
+            setTimeout(bucleJuego, velocidad);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!juegoActivo && e.key === ' ') {
+                reiniciarJuego();
+                return;
+            }
+
+            switch(e.key) {
+                case 'ArrowUp':
+                case 'w': case 'W':
+                    if (direccion.y === 0) direccion = {x: 0, y: -1};
+                    break;
+                case 'ArrowDown':
+                case 's': case 'S':
+                    if (direccion.y === 0) direccion = {x: 0, y: 1};
+                    break;
+                case 'ArrowLeft':
+                case 'a': case 'A':
+                    if (direccion.x === 0) direccion = {x: -1, y: 0};
+                    break;
+                case 'ArrowRight':
+                case 'd': case 'D':
+                    if (direccion.x === 0) direccion = {x: 1, y: 0};
+                    break;
+            }
+        });
+
+        bucleJuego();
+    </script>
+</body>
+</html>
